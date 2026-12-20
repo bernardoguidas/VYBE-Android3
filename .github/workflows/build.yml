@@ -25,7 +25,24 @@ jobs:
           DIR=$(dirname "$SETTINGS")
           echo "Projeto encontrado em: $DIR"
           cd "$DIR"
-          gradle assembleDebug --no-daemon
+          set +e
+          gradle assembleDebug --no-daemon --console=plain > build.log 2>&1
+          CODE=$?
+          set -e
+          echo "================ ERROS DO KOTLIN (linhas e:) ================"
+          grep -E "^e: " build.log | sed 's#file://.*/app/src#app/src#' | head -80 || true
+          echo "============================================================="
+          if [ $CODE -ne 0 ]; then
+            { echo "### Erros de compilacao"; echo '```'; grep -E "^e: |What went wrong" -A2 build.log | head -80; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          tail -n 5 build.log
+          exit $CODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-log
+          path: "**/build.log"
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
           name: VYBE-Player-APK
